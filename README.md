@@ -19,7 +19,7 @@
 
 *dafare* (*Italian for "to do"* / *"cose da fare"*) bridges the gap between the speed of plain text and the clarity of a visual Kanban board.
 
-Your tasks live in a simple file (`~/.dafare` by default). **dafare never alters your formatting, reorders lines unnecessarily, or strips comments:** every action replaces exactly one line byte-for-byte.
+Your tasks live in a simple file (`~/.dafare` by default). **dafare respects your file:** it only touches the lines an action is about (marking a task done changes exactly that one line). Your indentation, numbering, blank lines and line order stay byte-for-byte as they were.
 
 ---
 
@@ -27,18 +27,20 @@ Your tasks live in a simple file (`~/.dafare` by default). **dafare never alters
 
 - 📂 **Zero Lock-In:** Pure Markdown text file. Open and edit it in Neovim, VS Code, or sync it via Git or Syncthing.
 - ⚡ **Dual Workflow:** Lightning-fast CLI for instant capture (`dafare add`, `dafare done`), plus a rich interactive TUI (`dafare`) when you need the big picture.
-- 🎨 **Visual Kanban Cards:** Colorful tiles for each group, bold yellow/red frames for high-priority projects, and distinct completed task styling.
+- 🗂️ **Visual Cards:** One colorful card per group, bold yellow/red frames for high-priority groups (shown first), completed tasks struck through at the bottom of each card.
 - ⌨️ **Keyboard-Driven & Intuitive:** Fluid arrow navigation, multi-item selection with `Shift+↑/↓`, and single-key actions.
 - 🔍 **Live Search:** Instant search (`/`) across all groups — every word you type must match.
 - 🛡️ **Atomic & Safe:** Atomic writes prevent file corruption on unexpected shutdowns, robust undo (`u`), and deleted lists move safely to the desktop trash.
 - 🔄 **Auto-Reload:** Keeps your terminal in sync if the file changes externally in another editor.
-- 🎨 **Live Theme Switcher:** Pick from 15+ built-in themes (`Ctrl+P` → Theme) with real-time preview.
+- 🌈 **Live Theme Switcher:** Pick from 15+ built-in themes (`Ctrl+P` → Theme) with real-time preview.
 
 ---
 
 ## 🚀 Quick Start
 
 ### Installation
+
+Requires **Python 3.11+**. Developed and tested on Linux.
 
 Install via [uv](https://github.com/astral-sh/uv) (recommended) or [pipx](https://github.com/pypa/pipx):
 
@@ -56,6 +58,18 @@ cd dafare
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e .
 ```
+
+Update later with `uv tool upgrade dafare` (or `pipx upgrade dafare`).
+
+### Optional helpers
+
+dafare works without these; they only enable a few extras:
+
+| Feature | Needs |
+|---|---|
+| Copy tasks to clipboard (`c`) | `wl-copy` (Wayland) or `xclip` / `xsel` (X11) |
+| Delete lists to the trash | `gio` (GNOME, usually preinstalled) or `trash-put` (trash-cli) |
+| PNG screenshots | ImageMagick (otherwise screenshots are saved as SVG) |
 
 ---
 
@@ -135,6 +149,25 @@ Manage separate boards for work, personal, and side-projects with ease:
 - Press `Ctrl+P` → **Lists** to switch between lists, create a new one (`+ New list…`), rename (`r`), or delete (`d` to trash).
 - Lists are stored cleanly in your home folder: `~/.dafare`, `~/.dafare-work`, `~/.dafare-shopping`, etc.
 - Your last active list is automatically remembered for the next session.
+
+---
+
+## ⚙️ Configuration
+
+dafare picks the todo file in this order (first match wins):
+
+1. `dafare -f path/to/file.md`
+2. the environment variable `DAFARE_FILE`
+3. `file = "…"` in `~/.config/dafare/config.toml`
+4. `~/.dafare` (default)
+
+The config file is written for you when you switch lists, pick a theme or toggle completed tasks. You can also edit it by hand:
+
+```toml
+file = "~/notes/todo.md"
+theme = "nord"
+show_done = false
+```
 
 ---
 
