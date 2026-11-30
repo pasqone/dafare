@@ -1,0 +1,22 @@
+[project]
+name = "dafare"
+version = "0.1.0"
+description = "Terminal Kanban board for a plain-text Markdown todo file"
+requires-python = ">=3.11"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+authors = [{ name = "p45q" }]
+dependencies = ["textual>=0.80"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.scripts]
+dafare = "dafare.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

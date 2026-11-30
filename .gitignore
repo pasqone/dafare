@@ -1,0 +1,6 @@
+# old local todo file (the live list is ~/.dafare; a frozen copy lives in tests/fixtures/)
+/2do.md
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
