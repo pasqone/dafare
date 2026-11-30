@@ -1,7 +1,7 @@
 # dafare
 
 <p align="center">
-  <strong>A modern, distraction-free terminal Kanban board for your plain-text Markdown todos.</strong>
+  <strong>A modern, distraction-free terminal card board for your plain-text Markdown todos.</strong>
 </p>
 
 <p align="center">
@@ -17,7 +17,7 @@
 
 ---
 
-*dafare* (*Italian for "to do"* / *"cose da fare"*) bridges the gap between the speed of plain text and the clarity of a visual Kanban board.
+*dafare* (*Italian for "to do"* / *"cose da fare"*) bridges the gap between the speed of plain text and the clarity of a visual card board.
 
 Your tasks live in a simple file (`~/.dafare` by default). **dafare respects your file:** it only touches the lines an action is about (marking a task done changes exactly that one line). Your indentation, numbering, blank lines and line order stay byte-for-byte as they were.
 

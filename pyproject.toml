@@ -1,7 +1,7 @@
 [project]
 name = "dafare"
 version = "0.1.0"
-description = "Terminal Kanban board for a plain-text Markdown todo file"
+description = "Terminal card board for a plain-text Markdown todo file"
 requires-python = ">=3.11"
 license = "GPL-3.0-or-later"
 license-files = ["LICENSE"]
