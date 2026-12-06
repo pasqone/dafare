@@ -88,12 +88,13 @@ CARD_COLORS = ["#5c9ded", "#e5c07b", "#b48ead", "#4fc1c9", "#e06c75", "#8fbf5a",
 KEYS = [
     (
         [("n", "new", "new"), ("e", "edit", "edit"), ("space", "done", "done"), ("!", "prio", "prio"),
-         ("d", "delete", "del"), ("u", "undo", "undo")],
+         ("u", "undo", "undo")],
         [("/", "search", "search")],
         [("k", "keys", "keys"), ("^p", "menu", "menu")],
     ),
     (
-        [("N", "new group", "group"), ("E", "edit group", "rename"), ("D", "delete group", "del group")],
+        [("N", "new group", "group"), ("E", "edit group", "rename"), ("D", "delete group", "del group"),
+         ("d", "delete", "del")],
         [("h", "hide done", "hide")],
         [("q", "quit", "quit")],
     ),
