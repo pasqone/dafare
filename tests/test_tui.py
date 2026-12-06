@@ -7,7 +7,7 @@ import pytest
 from textual.widgets import Static
 from pathlib import Path
 
-from dafare.tui import DafareApp
+from dafare.tui import DafareApp, usable_themes
 
 REAL = Path(__file__).parent / "fixtures" / "2do.md"
 
@@ -643,3 +643,18 @@ def test_to_trash_fallback(monkeypatch, tmp_path):
     dummy.write_text("dummy")
     assert to_trash(dummy) is True
     assert called == [["trash-put", str(dummy)]]
+
+
+def test_1bit_theme_is_available_and_remembered(tmp_path):
+    f = tmp_path / "todo.md"
+    f.write_text("# a\n- [ ] one\n")
+    from dafare.config import save_setting
+
+    save_setting("theme", "1bit_of_p45q")
+
+    async def run():
+        app = DafareApp(f)
+        async with app.run_test():
+            return app.theme, "1bit_of_p45q" in usable_themes(app)
+
+    assert asyncio.run(run()) == ("1bit_of_p45q", True)

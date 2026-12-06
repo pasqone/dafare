@@ -17,6 +17,7 @@ from textual.command import DiscoveryHit, Hit, Hits, Provider
 from textual.binding import Binding
 from textual.containers import Horizontal, ScrollableContainer, Vertical
 from textual.screen import ModalScreen
+from textual.theme import Theme
 from textual.color import Color
 from textual.widgets import Input, Label, OptionList, Static
 
@@ -97,6 +98,23 @@ KEYS = [
         [("q", "quit", "quit")],
     ),
 ]
+
+
+# amber phosphor on black, the same look as the Omarchy theme of the same name
+THEME_1BIT = Theme(
+    name="1bit_of_p45q",
+    primary="#ffb000",
+    secondary="#e0a020",
+    accent="#ffd27a",
+    success="#9db040",
+    warning="#ff8c00",
+    error="#e0502a",
+    foreground="#e0a020",
+    background="#000000",
+    surface="#0d0a00",
+    panel="#1a1200",
+    dark=True,
+)
 
 
 # logo: "df" as a 1-bit bitmap in braille (11×3 cells = 22×12 dots); the colours come from the theme
@@ -661,6 +679,7 @@ class DafareApp(App):
 
     def __init__(self, path: Path):
         super().__init__()
+        self.register_theme(THEME_1BIT)
         self.path = Path(path)
         self.doc = Doc.load(self.path)
         self.mtime = self._file_mtime()
