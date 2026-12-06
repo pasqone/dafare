@@ -99,13 +99,36 @@ KEYS = [
 ]
 
 
-# logo: 3×3 squares (colours as in the design), then a thin divider
-LOGO_GREEN, LOGO_BLUE, LOGO_GRAY = "#4ade80", "#60a5fa", "#5c6370"
+# logo: "df" as a 1-bit bitmap in braille (11×3 cells = 22×12 dots); the colours come from the theme
+LOGO_GREEN, LOGO_BLUE = "#4ade80", "#60a5fa"  # fallbacks if a theme defines no colours
 LOGO = [
-    [LOGO_GREEN, LOGO_GREEN, LOGO_GRAY],
-    [LOGO_GREEN, LOGO_GRAY, LOGO_GRAY],
-    [LOGO_BLUE, LOGO_GRAY, LOGO_GRAY],
+    "⠀⠀⠀⠀⢸⣿⠀⣾⡟⠛⠛",
+    "⣠⡶⠶⠶⢾⣿⠶⣿⡷⠶⠶",
+    "⠻⣧⣤⣤⣼⠿⠀⣿⡇⠀⠀",
 ]
+
+
+LOGO_FADE = (0.0, 0.3, 0.6)  # per line: how far the colour is blended towards the background
+
+
+def logo_lines(theme) -> list[Text]:
+    """The logo as three lines of text. Left to right the colour runs from the theme's success
+    colour (d) to its primary colour (f); top to bottom it gets darker."""
+    from textual.color import Color
+
+    bg = Color.parse(theme.background or "#1e1e1e")
+    left = Color.parse(theme.success or LOGO_GREEN)
+    right = Color.parse(theme.primary or LOGO_BLUE)
+    lines = []
+    for cells, fade in zip(LOGO, LOGO_FADE):
+        line = Text()
+        for i, cell in enumerate(cells):
+            color = left.blend(right, i / (len(cells) - 1)).blend(bg, fade)
+            line.append(cell, style=color.hex)
+        lines.append(line)
+    return lines
+
+
 BAR_COLOR, BAR_EMPTY, IMPORTANT_RED = "#8b80f9", "#5c6370", "#f87171"
 BAR_SLOTS = 8
 
@@ -135,7 +158,7 @@ class Banner(Static):
         filled = round(BAR_SLOTS * done / len(tasks)) if tasks else 0
         ok = app.current_theme.success or LOGO_GREEN
 
-        logo = [Text(" ").join(Text("▆▆", style=c) for c in row) for row in LOGO]
+        logo = logo_lines(app.current_theme)
         info = [
             Text.assemble(("dafare", "bold"), (f" v{ver}" if ver else "", "dim"), (f" · {path}", "dim")),
             Text.assemble(
@@ -147,7 +170,7 @@ class Banner(Static):
                           (f" · {datetime.now():%a %d %b}", "dim")),
         ]
         table = Table.grid(padding=(0, 1))
-        table.add_column(no_wrap=True, min_width=8)  # the logo never gets squeezed
+        table.add_column(no_wrap=True, min_width=11)  # the logo never gets squeezed
         table.add_column(no_wrap=True, style="dim")  # divider
         table.add_column(no_wrap=True, overflow="ellipsis")  # a long path gets cut instead
         for left, right in zip(logo, info):
@@ -481,7 +504,7 @@ class HelpScreen(ModalScreen[None]):
         import textual
 
         app = self.app
-        logo = Text("\n").join(Text(" ").join(Text("▆▆", style=c) for c in row) for row in LOGO)
+        logo = Text("\n").join(logo_lines(app.current_theme))
         head = Table.grid(padding=(0, 2))
         head.add_column()
         head.add_column()
