@@ -146,6 +146,35 @@ def cmd_rmgroup(doc: Doc, args) -> int:
     return 0
 
 
+def cmd_sync(path: Path, args) -> int:
+    from dafare import sync
+    from dafare.config import config_path, save_setting
+
+    if args.action == "init":
+        if not args.url:
+            console.print("[red]Usage: dafare sync init URL [--server-dir DIR][/]")
+            return 2
+        token = sync.new_token()
+        save_setting("sync_url", args.url.rstrip("/"))
+        save_setting("sync_token", token)
+        config_path().chmod(0o600)  # contains the token: only you may read it
+        cfg = Path(args.server_dir or ".") / "config.php"
+        cfg.parent.mkdir(parents=True, exist_ok=True)
+        cfg.write_text(f"<?php\nreturn ['token_hash' => '{sync.token_hash(token)}'];\n", encoding="utf-8")
+        cfg.chmod(0o600)
+        console.print(f"Token saved in your dafare settings, its hash written to {cfg}.")
+        console.print("Upload the server folder (with this config.php), then run: dafare sync")
+        return 0
+    try:
+        what = sync.sync_file(path)
+    except sync.SyncError as e:
+        console.print(f"[red]Sync failed:[/] {e}")
+        return 1
+    console.print({"unchanged": "Already in sync.", "pushed": "Uploaded your changes.",
+                   "pulled": "Got newer changes from the server.", "merged": "Merged changes from both sides."}[what])
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="dafare", description="Todo app for a plain-text todo file (~/.dafare). No command opens the TUI.")
     p.add_argument("-f", "--file", help="todo file (default: $DAFARE_FILE, file in ~/.config/dafare/config.toml, ~/.dafare)")
@@ -162,12 +191,18 @@ def build_parser() -> argparse.ArgumentParser:
     rg = sub.add_parser("rmgroup", help="delete a group with all its tasks:  rmgroup GROUP [-y]")
     rg.add_argument("group", nargs="+")
     rg.add_argument("-y", "--yes", action="store_true", help="don't ask")
+    sy = sub.add_parser("sync", help="sync this list with your web server:  sync [init URL]")
+    sy.add_argument("action", nargs="?", choices=["init"])
+    sy.add_argument("url", nargs="?")
+    sy.add_argument("--server-dir", help="where init writes the server's config.php (default: current folder)")
     return p
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     path = todo_path(args.file)
+    if args.cmd == "sync" and args.action == "init":
+        return cmd_sync(path, args)
     if not path.is_file():
         if args.file is None and args.cmd in (None, "add"):
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -184,6 +219,8 @@ def main(argv: list[str] | None = None) -> int:
 
         DafareApp(path).run()
         return 0
+    if args.cmd == "sync":
+        return cmd_sync(path, args)
     doc = Doc.load(path)
     return {"ls": cmd_ls, "add": cmd_add, "done": cmd_done, "rm": cmd_rm, "rmgroup": cmd_rmgroup}[args.cmd](doc, args)
 

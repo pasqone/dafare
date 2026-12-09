@@ -1,0 +1,6 @@
+# pass the Authorization header through to PHP (needed on some hosts)
+RewriteEngine On
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+<Files "config.php">
+    Require all denied
+</Files>
