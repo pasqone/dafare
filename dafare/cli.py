@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import re
 import sys
+from getpass import getpass
 from pathlib import Path
 
 from rich.console import Console
@@ -150,6 +151,24 @@ def cmd_sync(path: Path, args) -> int:
     from dafare import sync
     from dafare.config import config_path, save_setting
 
+    if args.action == "show":
+        if not (s := sync.settings()):
+            console.print("Sync is not set up.")
+            return 1
+        print(f"URL:   {s.url}\nToken: {s.token}")
+        return 0
+    if args.action == "join":
+        if not args.url:
+            console.print("[red]Usage: dafare sync join URL[/]")
+            return 2
+        token = getpass("Token (from 'dafare sync show' on the other device): ").strip()
+        if not token:
+            return 2
+        save_setting("sync_url", args.url.rstrip("/"))
+        save_setting("sync_token", token)
+        config_path().chmod(0o600)
+        console.print("Saved. Now run: dafare sync")
+        return 0
     if args.action == "init":
         if not args.url:
             console.print("[red]Usage: dafare sync init URL [--server-dir DIR][/]")
@@ -175,6 +194,17 @@ def cmd_sync(path: Path, args) -> int:
     return 0
 
 
+def sync_on_exit(path: Path) -> None:
+    """Upload what was changed just before quitting."""
+    from dafare import sync
+
+    if sync.settings() and path.is_file():
+        try:
+            sync.sync_file(path)
+        except (sync.SyncError, OSError, UnicodeError) as e:
+            console.print(f"[yellow]Not synced:[/] {e}")
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="dafare", description="Todo app for a plain-text todo file (~/.dafare). No command opens the TUI.")
     p.add_argument("-f", "--file", help="todo file (default: $DAFARE_FILE, file in ~/.config/dafare/config.toml, ~/.dafare)")
@@ -191,8 +221,8 @@ def build_parser() -> argparse.ArgumentParser:
     rg = sub.add_parser("rmgroup", help="delete a group with all its tasks:  rmgroup GROUP [-y]")
     rg.add_argument("group", nargs="+")
     rg.add_argument("-y", "--yes", action="store_true", help="don't ask")
-    sy = sub.add_parser("sync", help="sync this list with your web server:  sync [init URL]")
-    sy.add_argument("action", nargs="?", choices=["init"])
+    sy = sub.add_parser("sync", help="sync this list with your web server:  sync [init URL | join URL | show]")
+    sy.add_argument("action", nargs="?", choices=["init", "join", "show"])
     sy.add_argument("url", nargs="?")
     sy.add_argument("--server-dir", help="where init writes the server's config.php (default: current folder)")
     return p
@@ -201,7 +231,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     path = todo_path(args.file)
-    if args.cmd == "sync" and args.action == "init":
+    if args.cmd == "sync" and args.action:
         return cmd_sync(path, args)
     if not path.is_file():
         if args.file is None and args.cmd in (None, "add"):
@@ -217,7 +247,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd is None:
         from dafare.tui import DafareApp
 
-        DafareApp(path).run()
+        app = DafareApp(path)
+        app.run()
+        sync_on_exit(app.path)
         return 0
     if args.cmd == "sync":
         return cmd_sync(path, args)

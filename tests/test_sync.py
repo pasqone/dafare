@@ -163,3 +163,54 @@ def test_init_makes_settings_private(tmp_path):
 
     main(["sync", "init", "https://example.org/d", "--server-dir", str(tmp_path / "s")])
     assert config_path().stat().st_mode & 0o077 == 0
+
+
+def test_list_ids_are_safe(tmp_path):
+    assert sync.list_id(tmp_path / ".dafare") == "main"
+    assert sync.list_id(tmp_path / ".dafare-work") == "work"
+    for odd in (".dafare-büro", ".dafare-main", "todo.md"):
+        assert sync.list_id(tmp_path / odd).startswith("x-")
+
+
+def test_edit_during_sync_is_not_overwritten(server, tmp_path, monkeypatch):
+    f = tmp_path / ".dafare"
+    f.write_text("G\n    a\n")
+    sync.sync_file(f, server.settings)
+    server.files["main"] = "G\n    a\n    remote\n"
+    fetch, calls = sync._fetch, []
+
+    def fetch_while_editing(*args):
+        if not calls:
+            f.write_text("G\n    [x] a\n")
+        calls.append(1)
+        return fetch(*args)
+
+    # first read happens before the fetch, so the edit lands "in between"
+    monkeypatch.setattr(sync, "_fetch", fetch_while_editing)
+    sync.sync_file(f, server.settings)
+    assert f.read_text() == "G\n    [x] a\n    remote\n"
+
+
+def test_tui_pulls_on_start_and_pushes_changes(server, tmp_path):
+    import asyncio
+
+    from dafare.config import save_setting
+    from dafare.tui import DafareApp
+
+    f = tmp_path / ".dafare"
+    f.write_text("G\n    a\n")
+    sync.sync_file(f, server.settings)
+    server.files["main"] = "G\n    a\n    remote\n"
+    save_setting("sync_url", server.settings.url)
+    save_setting("sync_token", server.settings.token)
+
+    async def run():
+        app = DafareApp(f)
+        async with app.run_test() as pilot:
+            await pilot.pause(0.5)
+            assert [t.text for t in app.doc.tasks] == ["a", "remote"]
+            await pilot.press("space")
+            await pilot.pause(3)
+            assert "[x] " in server.files["main"]
+
+    asyncio.run(run())

@@ -73,6 +73,20 @@ dafare works without these; they only enable a few extras:
 
 ---
 
+## Sync between devices (optional)
+
+dafare can keep a list in sync through your own web space (PHP needed, HTTPS only).
+
+1. Run `dafare sync init https://example.org/dafare-sync --server-dir server`
+   and upload the contents of `server/` (with the new `config.php`) to that address.
+2. On every other device run `dafare sync join https://example.org/dafare-sync`
+   and enter the token that `dafare sync show` prints on the first one.
+
+The app then syncs on start, after changes, once a minute and on quit;
+`dafare sync` does it by hand. Changes from two devices are merged line by line.
+Lists are stored unencrypted on your server, protected by the token.
+A list is synced once you open it; renaming or deleting it is not passed on.
+
 ## ⚡ CLI Usage
 
 Capture tasks or check your progress in milliseconds right from your shell:

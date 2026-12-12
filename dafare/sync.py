@@ -10,7 +10,9 @@ from __future__ import annotations
 import difflib
 import hashlib
 import os
+import re
 import secrets
+import shutil
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -52,7 +54,14 @@ def digest(text: str) -> str:
 
 def list_id(path: Path) -> str:
     """Name on the server: ~/.dafare -> main, ~/.dafare-work -> work."""
-    return Path(path).name.removeprefix(".dafare").removeprefix("-") or "main"
+    name = Path(path).name
+    if name == ".dafare":
+        return "main"
+    short = name.removeprefix(".dafare-")
+    if short != "main" and re.fullmatch(r"[A-Za-z0-9_-]{1,60}", short):
+        return short
+    # umlauts, other file names: the server only accepts plain ASCII
+    return "x-" + hashlib.sha256(name.encode("utf-8")).hexdigest()[:32]
 
 
 def state_dir() -> Path:
@@ -157,10 +166,21 @@ def _read(p: Path) -> str:
 
 
 def _write(p: Path, text: str) -> None:
+    p = p.resolve()  # a symlinked list stays a symlink
     p.parent.mkdir(parents=True, exist_ok=True)
     tmp = p.with_name(p.name + ".sync-tmp")
     tmp.write_text(text, encoding="utf-8", newline="")
+    if p.exists():
+        shutil.copymode(p, tmp)
     os.replace(tmp, p)
+
+
+def _replace(p: Path, expected: str, new: str) -> bool:
+    """Write only if the file was not edited while we talked to the server."""
+    if _read(p) != expected:
+        return False
+    _write(p, new)
+    return True
 
 
 def sync_file(path: Path, s: Settings | None = None) -> str:
@@ -192,13 +212,14 @@ def sync_file(path: Path, s: Settings | None = None) -> str:
         elif remote == base:  # only we changed
             merged = local
         elif local == base:  # only the server changed
-            _write(path, remote)
+            if not _replace(path, local, remote):
+                continue
             _write(base_file, remote)
             return "pulled"
         else:
             merged = merge3(base, local, remote)
-        if merged != local:
-            _write(path, merged)
+        if merged != local and not _replace(path, local, merged):
+            continue
         if merged == remote or _push(s, name, merged, remote):
             _write(base_file, merged)
             return "merged" if merged != local and merged != remote else ("pushed" if merged != remote else "pulled")

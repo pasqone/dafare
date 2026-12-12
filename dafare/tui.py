@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import re
 import shutil
 import subprocess
@@ -22,6 +23,7 @@ from textual.color import Color
 from textual.widgets import Input, Label, OptionList, Static
 
 from dafare.cli import styled
+from dafare import sync
 from dafare.config import DEFAULT_FILE as MAIN_LIST
 from dafare.config import config_path, list_files, load_config, new_list_path, save_setting, set_default_file
 from dafare.model import Doc, Group, Task
@@ -685,6 +687,9 @@ class DafareApp(App):
         self.doc = Doc.load(self.path)
         self.mtime = self._file_mtime()
         self.query_text = ""
+        self.syncing = self.sync_again = False
+        self.sync_error = ""  # reported once, not every minute
+        self.sync_timer = None
         self.view: list[tuple[Group, list[Task]]] = []
         self.tiles: list[Tile] = []
         self.cur_tile = 0
@@ -787,6 +792,7 @@ class DafareApp(App):
             self.notify(f"Cannot save the choice: {e}", severity="warning")
         await self.rebuild()
         self.notify(f"List: {short_path(self.path)}", timeout=2)
+        self.start_sync()
 
     def check_action(self, action: str, parameters) -> bool | None:
         if isinstance(self.screen, ModalScreen) and action not in ("quit", "command_palette"):
@@ -870,6 +876,9 @@ class DafareApp(App):
         self.sub_title = str(self.path)
         await self.rebuild()
         self.set_interval(2, self.check_file)
+        if sync.settings():
+            self.set_interval(60, self.start_sync)
+            self.start_sync()
 
     def _compute_view(self) -> None:
         words = self.query_text.casefold().split()
@@ -1278,6 +1287,45 @@ class DafareApp(App):
         self.doc = doc
         self.mtime = self._file_mtime()
         await self.rebuild(keep=keep)
+        self.sync_soon()
+
+    # ---------- sync ----------
+
+    def sync_soon(self) -> None:
+        """Upload a moment after the last change, not on every key press."""
+        if not sync.settings():
+            return
+        if self.sync_timer:
+            self.sync_timer.stop()
+        self.sync_timer = self.set_timer(2, self.start_sync)
+
+    def start_sync(self) -> None:
+        if not sync.settings():
+            return
+        if self.syncing:
+            self.sync_again = True
+            return
+        self.syncing = True
+        self.run_worker(self._sync(self.path))
+
+    async def _sync(self, path: Path) -> None:
+        try:
+            if not path.is_file():
+                return
+            what = await asyncio.to_thread(sync.sync_file, path)
+        except (sync.SyncError, OSError, UnicodeError) as e:
+            if str(e) != self.sync_error:
+                self.sync_error = str(e)
+                self.notify(f"Not synced: {e}", severity="warning", timeout=6)
+        else:
+            self.sync_error = ""
+            if what in ("pulled", "merged") and path == self.path:
+                await self.check_file()
+        finally:
+            self.syncing = False
+            if self.sync_again:
+                self.sync_again = False
+                self.call_later(self.start_sync)
 
     def _file_mtime(self) -> float | None:
         try:
